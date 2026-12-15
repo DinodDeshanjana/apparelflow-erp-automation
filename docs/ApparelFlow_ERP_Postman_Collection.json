@@ -1,0 +1,52 @@
+{
+  "info": {
+    "name": "ApparelFlow ERP API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "REST API collection for testing ApparelFlow ERP modules in Postman or Bruno."
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000/api" }
+  ],
+  "item": [
+    {
+      "name": "Health Check",
+      "request": { "method": "GET", "url": "{{baseUrl}}/health" }
+    },
+    {
+      "name": "Dashboard Summary",
+      "request": { "method": "GET", "url": "{{baseUrl}}/dashboard/summary" }
+    },
+    {
+      "name": "Inventory - List Materials",
+      "request": { "method": "GET", "url": "{{baseUrl}}/materials" }
+    },
+    {
+      "name": "Inventory - Create Material",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/materials",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"materialCode\": \"FAB-010\",\n  \"materialName\": \"Denim Twill\",\n  \"category\": \"Fabric\",\n  \"quantity\": 250,\n  \"unit\": \"Metres\",\n  \"reorderLevel\": 75,\n  \"unitCost\": 6.2,\n  \"warehouseLocation\": \"Rack A-05\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Production - List Orders",
+      "request": { "method": "GET", "url": "{{baseUrl}}/production" }
+    },
+    {
+      "name": "Quality Control - List Inspections",
+      "request": { "method": "GET", "url": "{{baseUrl}}/quality" }
+    },
+    {
+      "name": "Finished Goods - List",
+      "request": { "method": "GET", "url": "{{baseUrl}}/finished-goods" }
+    },
+    {
+      "name": "Helpdesk - List Tickets",
+      "request": { "method": "GET", "url": "{{baseUrl}}/helpdesk" }
+    }
+  ]
+}
