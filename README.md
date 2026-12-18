@@ -1,6 +1,6 @@
 # ApparelFlow ERP
 
-**Apparel Manufacturing Management System** — A full-stack MERN prototype demonstrating how ERP systems manage raw material inventory, production orders, quality control inspections, finished goods, and internal IT helpdesk operations.
+**Apparel Manufacturing Management System** — A full-stack MERN prototype demonstrating how ERP systems manage raw material inventory, production orders, quality control inspections, finished goods, finance (income/expense ledger), human resources (employees & leave), and internal IT helpdesk operations.
 
 ## Tech Stack
 
@@ -16,14 +16,14 @@ ApparelFlow ERP/
 │   └── src/
 │       ├── components/     # Reusable UI components (Sidebar, Navbar, DataTable, Modal, etc.)
 │       ├── layouts/        # MainLayout
-│       ├── pages/          # Dashboard, Inventory, Production, QualityControl, FinishedGoods, Helpdesk
+│       ├── pages/          # Dashboard, Inventory, Production, QualityControl, FinishedGoods, Finance, HRM, Helpdesk
 │       ├── services/       # Axios client and ERP API wrappers
 │       └── utils/          # Currency, date, and number formatters
 ├── server/                 # Node.js + Express backend
 │   ├── config/             # MongoDB connection
-│   ├── controllers/        # Route handlers for all 6 modules + dashboard
+│   ├── controllers/        # Route handlers for all 8 modules + dashboard
 │   ├── middleware/         # Centralized error handler
-│   ├── models/             # Mongoose schemas (6 collections)
+│   ├── models/             # Mongoose schemas (10 collections)
 │   ├── routes/             # REST API routes
 │   ├── services/           # Inventory, Production, and n8n Automation services
 │   ├── tests/              # End-to-end API integration tests

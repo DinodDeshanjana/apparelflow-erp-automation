@@ -15,6 +15,10 @@ import {
   RefreshCw,
   ChevronDown,
   Check,
+  Sparkles,
+  ExternalLink,
+  X,
+  Loader2,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -59,6 +63,9 @@ export default function DashboardPage() {
   const [error, setError] = useState('');
   const [timeframe, setTimeframe] = useState('6m');
   const [timeframeOpen, setTimeframeOpen] = useState(false);
+  const [aiReport, setAiReport] = useState(null);
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiError, setAiError] = useState('');
   const timeframeRef = useRef(null);
 
   useEffect(() => {
@@ -87,6 +94,19 @@ export default function DashboardPage() {
   useEffect(() => {
     fetchDashboard();
   }, [fetchDashboard]);
+
+  const handleGenerateAiReport = async () => {
+    setAiLoading(true);
+    setAiError('');
+    try {
+      const res = await dashboardApi.generateAiInventoryReport();
+      setAiReport(res.data);
+    } catch (err) {
+      setAiError(err.message || 'Failed to generate AI Inventory Report');
+    } finally {
+      setAiLoading(false);
+    }
+  };
 
   const handleDownloadReport = () => {
     if (!data) return;
@@ -238,6 +258,20 @@ export default function DashboardPage() {
 
           <button
             type="button"
+            onClick={handleGenerateAiReport}
+            disabled={aiLoading}
+            className="inline-flex items-center gap-2 px-5 py-2.5 text-xs font-semibold bg-purple-600 hover:bg-purple-700 text-white rounded-full shadow-[0_8px_20px_rgba(147,51,234,0.24)] disabled:opacity-60 transition-colors"
+          >
+            {aiLoading ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Sparkles className="h-4 w-4" />
+            )}
+            {aiLoading ? 'Analyzing Inventory...' : 'Generate AI Inventory Report'}
+          </button>
+
+          <button
+            type="button"
             onClick={handleDownloadReport}
             className="inline-flex items-center gap-2 px-5 py-2.5 text-xs font-semibold bg-emerald-500 hover:bg-emerald-600 text-white rounded-full shadow-[0_8px_20px_rgba(16,185,129,0.28)] transition-colors"
           >
@@ -246,6 +280,162 @@ export default function DashboardPage() {
           </button>
         </div>
       </div>
+
+      {aiError && (
+        <div className="bg-rose-50 border border-rose-200 text-rose-800 px-5 py-3.5 rounded-2xl text-xs flex items-center justify-between gap-4">
+          <span>{aiError}</span>
+          <button
+            type="button"
+            onClick={() => setAiError('')}
+            className="text-rose-500 hover:text-rose-700"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+
+      {aiReport && (
+        <div className="bg-white rounded-2xl p-6 shadow-[0_4px_20px_rgba(15,23,42,0.04)] border border-purple-100 space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+            <div className="flex items-center gap-3">
+              <div className="h-9 w-9 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center">
+                <Sparkles className="h-4 w-4" />
+              </div>
+              <div>
+                <h2 className="text-base font-bold text-slate-900">
+                  AI Inventory Summary Report
+                </h2>
+                <p className="text-xs text-slate-400">
+                  Analyzed by Google Gemini via n8n • Advisory only (human approval required)
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2.5">
+              {aiReport.googleSheetsUrl && (
+                <a
+                  href={aiReport.googleSheetsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-semibold hover:bg-emerald-100"
+                >
+                  Open Google Sheet
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </a>
+              )}
+              <button
+                type="button"
+                onClick={() => setAiReport(null)}
+                aria-label="Close AI report"
+                className="p-1.5 rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="bg-slate-50 rounded-xl p-3.5">
+              <p className="text-[11px] font-medium text-slate-400">Total Materials</p>
+              <p className="text-lg font-bold text-slate-900 mt-0.5">
+                {formatNumber(aiReport.summary?.totalInventoryMaterials)}
+              </p>
+            </div>
+            <div className="bg-emerald-50/70 rounded-xl p-3.5">
+              <p className="text-[11px] font-medium text-emerald-700">Healthy Stock</p>
+              <p className="text-lg font-bold text-emerald-800 mt-0.5">
+                {formatNumber(aiReport.summary?.healthyStockCount)}
+              </p>
+            </div>
+            <div className="bg-amber-50/70 rounded-xl p-3.5">
+              <p className="text-[11px] font-medium text-amber-700">Low Stock</p>
+              <p className="text-lg font-bold text-amber-800 mt-0.5">
+                {formatNumber(aiReport.summary?.lowStockCount)}
+              </p>
+            </div>
+            <div className="bg-rose-50/70 rounded-xl p-3.5">
+              <p className="text-[11px] font-medium text-rose-700">Out of Stock</p>
+              <p className="text-lg font-bold text-rose-800 mt-0.5">
+                {formatNumber(aiReport.summary?.outOfStockCount)}
+              </p>
+            </div>
+          </div>
+
+          <div>
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+              Executive Summary
+            </h3>
+            <p className="text-sm text-slate-700 leading-relaxed bg-slate-50/80 p-4 rounded-xl border border-slate-100">
+              {aiReport.executiveSummary}
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="bg-rose-50/40 border border-rose-100 rounded-xl p-4">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-rose-700 mb-2">
+                Inventory Risks
+              </h3>
+              {aiReport.inventoryRisks?.length > 0 ? (
+                <ul className="list-disc list-inside space-y-1 text-xs text-slate-700">
+                  {aiReport.inventoryRisks.map((risk, idx) => (
+                    <li key={idx}>{risk}</li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-xs text-slate-500">No critical risks identified.</p>
+              )}
+            </div>
+
+            <div className="bg-emerald-50/40 border border-emerald-100 rounded-xl p-4">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-emerald-700 mb-2">
+                Replenishment Recommendations
+              </h3>
+              {aiReport.replenishmentRecommendations?.length > 0 ? (
+                <ul className="list-disc list-inside space-y-1 text-xs text-slate-700">
+                  {aiReport.replenishmentRecommendations.map((rec, idx) => (
+                    <li key={idx}>{rec}</li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-xs text-slate-500">No immediate replenishment needed.</p>
+              )}
+            </div>
+          </div>
+
+          {aiReport.materials?.length > 0 && (
+            <div className="overflow-x-auto border border-slate-100 rounded-xl">
+              <table className="min-w-full divide-y divide-slate-100 text-xs">
+                <thead className="bg-slate-50">
+                  <tr>
+                    <th className="px-4 py-2.5 text-left font-semibold text-slate-500">Code</th>
+                    <th className="px-4 py-2.5 text-left font-semibold text-slate-500">Material</th>
+                    <th className="px-4 py-2.5 text-left font-semibold text-slate-500">Current Stock</th>
+                    <th className="px-4 py-2.5 text-left font-semibold text-slate-500">Reorder Level</th>
+                    <th className="px-4 py-2.5 text-left font-semibold text-slate-500">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 bg-white">
+                  {aiReport.materials.map((m) => (
+                    <tr key={m.materialCode}>
+                      <td className="px-4 py-2 font-semibold text-slate-900">{m.materialCode}</td>
+                      <td className="px-4 py-2 text-slate-700">{m.materialName}</td>
+                      <td className="px-4 py-2 text-slate-700">
+                        {formatNumber(m.currentStock)} {m.unit}
+                      </td>
+                      <td className="px-4 py-2 text-slate-500">
+                        {formatNumber(m.reorderLevel)} {m.unit}
+                      </td>
+                      <td className="px-4 py-2">
+                        <StatusBadge status={m.stockStatus === 'Healthy' ? 'In Stock' : m.stockStatus} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Primary KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">

@@ -9,6 +9,8 @@ import ProductionPage from './pages/ProductionPage';
 import QualityControlPage from './pages/QualityControlPage';
 import FinishedGoodsPage from './pages/FinishedGoodsPage';
 import HelpdeskPage from './pages/HelpdeskPage';
+import FinancePage from './pages/FinancePage';
+import HrmPage from './pages/HrmPage';
 import UserManagementPage from './pages/UserManagementPage';
 
 function App() {
@@ -31,6 +33,8 @@ function App() {
             <Route path="quality-control" element={<QualityControlPage />} />
             <Route path="finished-goods" element={<FinishedGoodsPage />} />
             <Route path="helpdesk" element={<HelpdeskPage />} />
+            <Route path="finance" element={<FinancePage />} />
+            <Route path="hrm" element={<HrmPage />} />
             <Route path="users" element={<UserManagementPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />

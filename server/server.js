@@ -12,6 +12,8 @@ import productionRoutes from './routes/productionRoutes.js';
 import qualityRoutes from './routes/qualityRoutes.js';
 import finishedGoodsRoutes from './routes/finishedGoodsRoutes.js';
 import helpdeskRoutes from './routes/helpdeskRoutes.js';
+import financialRoutes from './routes/financialRoutes.js';
+import hrmRoutes from './routes/hrmRoutes.js';
 
 dotenv.config();
 
@@ -43,6 +45,8 @@ app.use('/api/production', protect, productionRoutes);
 app.use('/api/quality', protect, qualityRoutes);
 app.use('/api/finished-goods', protect, finishedGoodsRoutes);
 app.use('/api/helpdesk', protect, helpdeskRoutes);
+app.use('/api/financial', protect, financialRoutes);
+app.use('/api/hrm', protect, hrmRoutes);
 
 app.use((req, res) => {
   res.status(404).json({

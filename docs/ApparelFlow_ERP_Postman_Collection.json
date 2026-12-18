@@ -47,6 +47,82 @@
     {
       "name": "Helpdesk - List Tickets",
       "request": { "method": "GET", "url": "{{baseUrl}}/helpdesk" }
+    },
+    {
+      "name": "Finance - List Transactions",
+      "request": { "method": "GET", "url": "{{baseUrl}}/financial" }
+    },
+    {
+      "name": "Finance - Financial Summary",
+      "request": { "method": "GET", "url": "{{baseUrl}}/financial/summary" }
+    },
+    {
+      "name": "Finance - Create Income Transaction",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/financial",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"type\": \"Income\",\n  \"category\": \"Sales Revenue\",\n  \"amount\": 12500,\n  \"transactionDate\": \"2026-12-15\",\n  \"department\": \"Export & Logistics\",\n  \"reference\": \"INV-2026-050\",\n  \"description\": \"Export order settlement\",\n  \"recordedBy\": \"Thilini Jayawardena\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Finance - Create Expense Transaction",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/financial",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"type\": \"Expense\",\n  \"category\": \"Utilities\",\n  \"amount\": 2350,\n  \"transactionDate\": \"2026-12-15\",\n  \"department\": \"Finance & Admin\",\n  \"reference\": \"UTIL-JAN\",\n  \"description\": \"Electricity & water - factory premises\",\n  \"recordedBy\": \"Thilini Jayawardena\"\n}"
+        }
+      }
+    },
+    {
+      "name": "HRM - List Employees",
+      "request": { "method": "GET", "url": "{{baseUrl}}/hrm/employees" }
+    },
+    {
+      "name": "HRM - Create Employee",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/hrm/employees",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"fullName\": \"Nuwan Perera\",\n  \"email\": \"nuwan.perera@apparelflow.com\",\n  \"phone\": \"+94 77 123 4511\",\n  \"department\": \"Sewing Line B\",\n  \"designation\": \"Machine Operator\",\n  \"employmentType\": \"Full-Time\",\n  \"status\": \"Active\",\n  \"joinDate\": \"2026-11-01\",\n  \"salary\": 680\n}"
+        }
+      }
+    },
+    {
+      "name": "HRM - List Leave Requests",
+      "request": { "method": "GET", "url": "{{baseUrl}}/hrm/leaves" }
+    },
+    {
+      "name": "HRM - Create Leave Request",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/hrm/leaves",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"employeeId\": \"EMP-2026-001\",\n  \"leaveType\": \"Annual\",\n  \"fromDate\": \"2026-12-21\",\n  \"toDate\": \"2026-12-23\",\n  \"reason\": \"Family vacation\"\n}"
+        }
+      }
+    },
+    {
+      "name": "HRM - Review Leave Request",
+      "request": {
+        "method": "PATCH",
+        "url": "{{baseUrl}}/hrm/leaves/:id/review",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"Approved\",\n  \"reviewedBy\": \"Kamal Silva\",\n  \"reviewNotes\": \"Coverage arranged\"\n}"
+        }
+      }
     }
   ]
 }
