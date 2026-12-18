@@ -63,6 +63,14 @@ const materialSchema = new mongoose.Schema(
       trim: true,
       default: 'Main Warehouse',
     },
+    lowStockAlertSent: {
+      type: Boolean,
+      default: false,
+    },
+    lastLowStockAlertAt: {
+      type: Date,
+      default: null,
+    },
   },
   {
     timestamps: true,

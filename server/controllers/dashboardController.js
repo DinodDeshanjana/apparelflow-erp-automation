@@ -4,6 +4,7 @@ import HelpdeskTicket from '../models/HelpdeskTicket.js';
 import QualityInspection from '../models/QualityInspection.js';
 import FinishedGood from '../models/FinishedGood.js';
 import { asyncHandler } from '../utils/ApiError.js';
+import { requestAiInventoryReport } from '../services/automationService.js';
 
 export const getDashboardSummary = asyncHandler(async (req, res) => {
   const timeframe = req.query.timeframe || '6m';
@@ -129,6 +130,89 @@ export const getDashboardSummary = asyncHandler(async (req, res) => {
       },
       recentProductionOrders,
       recentTickets,
+    },
+  });
+});
+
+export const generateAiInventoryReport = asyncHandler(async (req, res) => {
+  const materials = await Material.find().sort({ materialCode: 1 }).lean();
+
+  let healthyStockCount = 0;
+  let lowStockCount = 0;
+  let outOfStockCount = 0;
+
+  const materialItems = materials.map((m) => {
+    let stockStatus = 'Healthy';
+    if (m.quantity <= 0) {
+      stockStatus = 'Out of Stock';
+      outOfStockCount += 1;
+    } else if (m.quantity <= m.reorderLevel) {
+      stockStatus = 'Low Stock';
+      lowStockCount += 1;
+    } else {
+      healthyStockCount += 1;
+    }
+
+    return {
+      materialCode: m.materialCode,
+      materialName: m.materialName,
+      category: m.category,
+      currentStock: m.quantity,
+      reorderLevel: m.reorderLevel,
+      unit: m.unit,
+      warehouseLocation: m.warehouseLocation,
+      stockStatus,
+    };
+  });
+
+  const summaryCounts = {
+    totalInventoryMaterials: materials.length,
+    healthyStockCount,
+    lowStockCount,
+    outOfStockCount,
+  };
+
+  const n8nResponse = await requestAiInventoryReport({
+    requestedBy: req.user?.name || 'Operator',
+    generatedAt: new Date().toISOString(),
+    summary: summaryCounts,
+    materials: materialItems,
+  });
+
+  // Normalize n8n response (supports either flat or nested { report, googleSheetsUrl } shape)
+  const report = n8nResponse.report || n8nResponse;
+  const googleSheetsUrl =
+    n8nResponse.googleSheetsUrl || report.googleSheetsUrl || '';
+
+  res.status(200).json({
+    success: true,
+    message: 'AI Inventory Summary Report generated via n8n and logged to Google Sheets',
+    data: {
+      generatedAt: new Date().toISOString(),
+      requiresHumanApproval: true,
+      summary: {
+        totalInventoryMaterials:
+          report.totalInventoryMaterials ?? summaryCounts.totalInventoryMaterials,
+        healthyStockCount: report.healthyStockCount ?? summaryCounts.healthyStockCount,
+        lowStockCount: report.lowStockCount ?? summaryCounts.lowStockCount,
+        outOfStockCount: report.outOfStockCount ?? summaryCounts.outOfStockCount,
+      },
+      materials: Array.isArray(report.materials) ? report.materials : materialItems,
+      inventoryRisks: Array.isArray(report.inventoryRisks)
+        ? report.inventoryRisks
+        : report.inventoryRisks
+          ? [String(report.inventoryRisks)]
+          : [],
+      replenishmentRecommendations: Array.isArray(report.replenishmentRecommendations)
+        ? report.replenishmentRecommendations
+        : report.replenishmentRecommendations
+          ? [String(report.replenishmentRecommendations)]
+          : [],
+      executiveSummary:
+        report.executiveSummary ||
+        n8nResponse.executiveSummary ||
+        'AI inventory analysis completed.',
+      googleSheetsUrl,
     },
   });
 });

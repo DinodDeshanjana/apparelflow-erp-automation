@@ -16,6 +16,7 @@ export const usersApi = {
 
 export const dashboardApi = {
   getSummary: (params) => api.get('/dashboard/summary', { params }),
+  generateAiInventoryReport: () => api.post('/dashboard/ai-inventory-report'),
 };
 
 export const materialsApi = {
@@ -60,4 +61,27 @@ export const helpdeskApi = {
   create: (data) => api.post('/helpdesk', data),
   update: (id, data) => api.put(`/helpdesk/${id}`, data),
   remove: (id) => api.delete(`/helpdesk/${id}`),
+};
+
+export const financialApi = {
+  getAll: (params) => api.get('/financial', { params }),
+  getById: (id) => api.get(`/financial/${id}`),
+  create: (data) => api.post('/financial', data),
+  update: (id, data) => api.put(`/financial/${id}`, data),
+  remove: (id) => api.delete(`/financial/${id}`),
+  getSummary: () => api.get('/financial/summary'),
+};
+
+export const hrmApi = {
+  getEmployees: (params) => api.get('/hrm/employees', { params }),
+  getEmployeeById: (id) => api.get(`/hrm/employees/${id}`),
+  createEmployee: (data) => api.post('/hrm/employees', data),
+  updateEmployee: (id, data) => api.put(`/hrm/employees/${id}`, data),
+  removeEmployee: (id) => api.delete(`/hrm/employees/${id}`),
+  getLeaves: (params) => api.get('/hrm/leaves', { params }),
+  getLeaveById: (id) => api.get(`/hrm/leaves/${id}`),
+  createLeave: (data) => api.post('/hrm/leaves', data),
+  updateLeave: (id, data) => api.put(`/hrm/leaves/${id}`, data),
+  reviewLeave: (id, data) => api.patch(`/hrm/leaves/${id}/review`, data),
+  removeLeave: (id) => api.delete(`/hrm/leaves/${id}`),
 };

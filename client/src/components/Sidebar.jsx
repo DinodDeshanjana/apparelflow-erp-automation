@@ -6,6 +6,8 @@ import {
   ClipboardCheck,
   PackageCheck,
   LifeBuoy,
+  Wallet,
+  Contact,
   X,
   Shirt,
   ChevronLeft,
@@ -21,6 +23,8 @@ const NAV_ITEMS = [
   { to: '/production', label: 'Production', icon: Factory },
   { to: '/quality-control', label: 'Quality Control', icon: ClipboardCheck },
   { to: '/finished-goods', label: 'Finished Goods', icon: PackageCheck },
+  { to: '/finance', label: 'Finance', icon: Wallet },
+  { to: '/hrm', label: 'HRM', icon: Contact },
   { to: '/helpdesk', label: 'IT Helpdesk', icon: LifeBuoy },
 ];
 

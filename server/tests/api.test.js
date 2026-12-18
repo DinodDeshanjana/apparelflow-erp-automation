@@ -1,18 +1,65 @@
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import http from 'node:http';
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 
 process.env.NODE_ENV = 'test';
+process.env.N8N_WEBHOOK_SECRET = 'test_n8n_secret';
 
 const { default: app } = await import('../server.js');
 const { default: User } = await import('../models/User.js');
 
 let mongoServer;
 let server;
+let n8nMockServer;
 let baseUrl;
+const receivedN8nEvents = [];
 
 before(async () => {
+  n8nMockServer = http.createServer((req, res) => {
+    let raw = '';
+    req.on('data', (chunk) => {
+      raw += chunk;
+    });
+    req.on('end', () => {
+      const parsed = raw ? JSON.parse(raw) : {};
+      receivedN8nEvents.push({
+        url: req.url,
+        secret: req.headers['x-apparelflow-secret'],
+        body: parsed,
+      });
+
+      if (req.url === '/webhook/apparelflow-inventory-report') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(
+          JSON.stringify({
+            totalInventoryMaterials: parsed.data?.summary?.totalInventoryMaterials ?? 0,
+            healthyStockCount: parsed.data?.summary?.healthyStockCount ?? 0,
+            lowStockCount: parsed.data?.summary?.lowStockCount ?? 0,
+            outOfStockCount: parsed.data?.summary?.outOfStockCount ?? 0,
+            inventoryRisks: ['Sewing Thread below reorder threshold'],
+            replenishmentRecommendations: ['Reorder 100 Rolls of THR-001'],
+            executiveSummary: 'Mock Gemini inventory summary generated.',
+            googleSheetsUrl: 'https://docs.google.com/spreadsheets/d/mock-sheet-id',
+          })
+        );
+        return;
+      }
+
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ ok: true }));
+    });
+  });
+
+  await new Promise((resolve) => {
+    n8nMockServer.listen(0, '127.0.0.1', () => {
+      const { port } = n8nMockServer.address();
+      process.env.N8N_WEBHOOK_BASE_URL = `http://127.0.0.1:${port}/webhook`;
+      resolve();
+    });
+  });
+
   mongoServer = await MongoMemoryServer.create();
   await mongoose.connect(mongoServer.getUri());
   await new Promise((resolve) => {
@@ -28,6 +75,7 @@ after(async () => {
   await mongoose.connection.close();
   if (mongoServer) await mongoServer.stop();
   if (server) server.close();
+  if (n8nMockServer) n8nMockServer.close();
 });
 
 let authToken = '';
@@ -315,5 +363,259 @@ describe('ApparelFlow ERP API Integration Tests', () => {
     assert.equal(dash.body.data.metrics.totalRawMaterials, 2);
     assert.equal(dash.body.data.metrics.lowStockCount, 1);
     assert.equal(dash.body.data.metrics.completedProductionOrders, 1);
+  });
+
+  it('Financial: records income/expense, validates categories, and aggregates summary', async () => {
+    const badCategory = await request('/financial', {
+      method: 'POST',
+      body: JSON.stringify({
+        type: 'Expense',
+        category: 'Sales Revenue',
+        amount: 100,
+      }),
+    });
+    assert.equal(badCategory.status, 400);
+
+    const badAmount = await request('/financial', {
+      method: 'POST',
+      body: JSON.stringify({
+        type: 'Income',
+        category: 'Sales Revenue',
+        amount: -50,
+      }),
+    });
+    assert.equal(badAmount.status, 400);
+
+    const income = await request('/financial', {
+      method: 'POST',
+      body: JSON.stringify({
+        type: 'Income',
+        category: 'Sales Revenue',
+        amount: 5000,
+        transactionDate: '2026-12-10',
+        department: 'Export & Logistics',
+        reference: 'INV-TEST-001',
+        description: 'Export settlement',
+        recordedBy: 'Thilini',
+      }),
+    });
+    assert.equal(income.status, 201);
+    const incomeId = income.body.data._id;
+
+    const expense = await request('/financial', {
+      method: 'POST',
+      body: JSON.stringify({
+        type: 'Expense',
+        category: 'Utilities',
+        amount: 1250,
+        transactionDate: '2026-12-11',
+        description: 'Electricity bill',
+      }),
+    });
+    assert.equal(expense.status, 201);
+
+    const updated = await request(`/financial/${incomeId}`, {
+      method: 'PUT',
+      body: JSON.stringify({ amount: 5500 }),
+    });
+    assert.equal(updated.status, 200);
+    assert.equal(updated.body.data.amount, 5500);
+
+    const summary = await request('/financial/summary');
+    assert.equal(summary.status, 200);
+    assert.equal(summary.body.data.totalIncome, 5500);
+    assert.equal(summary.body.data.totalExpense, 1250);
+    assert.equal(summary.body.data.netBalance, 4250);
+
+    const filtered = await request('/financial?type=Expense');
+    assert.equal(filtered.status, 200);
+    assert.equal(filtered.body.count, 1);
+  });
+
+  it('HRM: manages employees and leave requests with approval workflow', async () => {
+    const emp = await request('/hrm/employees', {
+      method: 'POST',
+      body: JSON.stringify({
+        fullName: 'Test Operator',
+        email: 'test.operator@apparelflow.com',
+        department: 'Sewing Line A',
+        designation: 'Machine Operator',
+        employmentType: 'Full-Time',
+        status: 'Active',
+        joinDate: '2026-01-05',
+        salary: 750,
+      }),
+    });
+    assert.equal(emp.status, 201);
+    assert.ok(emp.body.data.employeeId.startsWith('EMP-'));
+    const employeeId = emp.body.data.employeeId;
+
+    // Leave for unknown employee must fail
+    const badLeave = await request('/hrm/leaves', {
+      method: 'POST',
+      body: JSON.stringify({
+        employeeId: 'EMP-DOES-NOT-EXIST',
+        leaveType: 'Annual',
+        fromDate: '2026-12-20',
+        toDate: '2026-12-24',
+        reason: 'Vacation',
+      }),
+    });
+    assert.equal(badLeave.status, 400);
+
+    const leave = await request('/hrm/leaves', {
+      method: 'POST',
+      body: JSON.stringify({
+        employeeId,
+        leaveType: 'Annual',
+        fromDate: '2026-12-20',
+        toDate: '2026-12-24',
+        reason: 'Family vacation',
+      }),
+    });
+    assert.equal(leave.status, 201);
+    assert.equal(leave.body.data.employeeName, 'Test Operator');
+    assert.equal(leave.body.data.days, 5);
+    assert.equal(leave.body.data.status, 'Pending');
+    const leaveId = leave.body.data._id;
+
+    // Backwards date range must fail
+    const badRange = await request('/hrm/leaves', {
+      method: 'POST',
+      body: JSON.stringify({
+        employeeId,
+        leaveType: 'Sick',
+        fromDate: '2026-12-24',
+        toDate: '2026-12-20',
+        reason: 'Flu',
+      }),
+    });
+    assert.equal(badRange.status, 400);
+
+    const review = await request(`/hrm/leaves/${leaveId}/review`, {
+      method: 'PATCH',
+      body: JSON.stringify({
+        status: 'Approved',
+        reviewedBy: 'Kamal Silva',
+        reviewNotes: 'Coverage arranged',
+      }),
+    });
+    assert.equal(review.status, 200);
+    assert.equal(review.body.data.status, 'Approved');
+    assert.ok(review.body.data.reviewedAt);
+
+    // Already-reviewed requests cannot be reviewed again
+    const again = await request(`/hrm/leaves/${leaveId}/review`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status: 'Rejected', reviewedBy: 'Kamal Silva' }),
+    });
+    assert.equal(again.status, 400);
+
+    // Reviewed requests cannot be edited
+    const editReviewed = await request(`/hrm/leaves/${leaveId}`, {
+      method: 'PUT',
+      body: JSON.stringify({ reason: 'Updated reason' }),
+    });
+    assert.equal(editReviewed.status, 400);
+
+    const empUpdate = await request(`/hrm/employees/${emp.body.data._id}`, {
+      method: 'PUT',
+      body: JSON.stringify({ status: 'On Leave', salary: 800 }),
+    });
+    assert.equal(empUpdate.status, 200);
+    assert.equal(empUpdate.body.data.status, 'On Leave');
+    assert.equal(empUpdate.body.data.salary, 800);
+
+    const empList = await request('/hrm/employees?search=Test%20Operator');
+    assert.equal(empList.status, 200);
+    assert.equal(empList.body.count, 1);
+  });
+
+  it('n8n Integration: AI report, threshold-crossing low-stock deduplication, and production order notification', async () => {
+    // 1. AI Inventory Summary Report (Feature 1)
+    const aiRes = await request('/dashboard/ai-inventory-report', { method: 'POST' });
+    assert.equal(aiRes.status, 200);
+    assert.equal(aiRes.body.data.requiresHumanApproval, true);
+    assert.equal(
+      aiRes.body.data.googleSheetsUrl,
+      'https://docs.google.com/spreadsheets/d/mock-sheet-id'
+    );
+    assert.equal(aiRes.body.data.summary.totalInventoryMaterials, 2);
+
+    // 2. Low-Stock Alert Threshold Crossing & Deduplication (Feature 2)
+    const matRes = await request('/materials', {
+      method: 'POST',
+      body: JSON.stringify({
+        materialCode: 'BTN-ALERT',
+        materialName: 'Pearl Buttons',
+        category: 'Buttons',
+        quantity: 150,
+        unit: 'Units',
+        reorderLevel: 100,
+      }),
+    });
+    assert.equal(matRes.status, 201);
+    const matId = matRes.body.data._id;
+
+    receivedN8nEvents.length = 0;
+
+    // Cross from 150 -> 80 (<= 100): should emit 1 alert
+    await request(`/materials/${matId}/stock-out`, {
+      method: 'POST',
+      body: JSON.stringify({ quantity: 70 }),
+    });
+    await new Promise((r) => setTimeout(r, 80));
+    const firstAlerts = receivedN8nEvents.filter((e) => e.url === '/webhook/apparelflow-low-stock');
+    assert.equal(firstAlerts.length, 1);
+    assert.equal(firstAlerts[0].secret, 'test_n8n_secret');
+    assert.equal(firstAlerts[0].body.data.previousStock, 150);
+    assert.equal(firstAlerts[0].body.data.currentStock, 80);
+
+    // Further deduction 80 -> 40: should NOT emit duplicate alert
+    await request(`/materials/${matId}/stock-out`, {
+      method: 'POST',
+      body: JSON.stringify({ quantity: 40 }),
+    });
+    await new Promise((r) => setTimeout(r, 80));
+    const afterSecondOut = receivedN8nEvents.filter(
+      (e) => e.url === '/webhook/apparelflow-low-stock'
+    );
+    assert.equal(afterSecondOut.length, 1);
+
+    // Replenish 40 -> 140 (> 100) then drop 140 -> 90: should emit a 2nd alert
+    await request(`/materials/${matId}/stock-in`, {
+      method: 'POST',
+      body: JSON.stringify({ quantity: 100 }),
+    });
+    await request(`/materials/${matId}/stock-out`, {
+      method: 'POST',
+      body: JSON.stringify({ quantity: 50 }),
+    });
+    await new Promise((r) => setTimeout(r, 80));
+    const afterReplenishAndDrop = receivedN8nEvents.filter(
+      (e) => e.url === '/webhook/apparelflow-low-stock'
+    );
+    assert.equal(afterReplenishAndDrop.length, 2);
+
+    // 3. Production Order Notification (Feature 3)
+    const poRes = await request('/production', {
+      method: 'POST',
+      body: JSON.stringify({
+        productionOrderId: 'PO-N8N-001',
+        productName: 'Oxford Shirt',
+        productCategory: 'Casual Shirts',
+        orderQuantity: 120,
+        plannedStartDate: '2026-12-16',
+        expectedCompletionDate: '2026-12-24',
+        assignedDepartment: 'Sewing Line B',
+      }),
+    });
+    assert.equal(poRes.status, 201);
+    await new Promise((r) => setTimeout(r, 80));
+    const poEvents = receivedN8nEvents.filter(
+      (e) => e.url === '/webhook/apparelflow-production-order'
+    );
+    assert.ok(poEvents.length >= 1);
+    assert.equal(poEvents[0].body.data.productionOrderId, 'PO-N8N-001');
   });
 });

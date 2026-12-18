@@ -79,8 +79,32 @@ export const recordStockMovement = async ({
     sessionOpt
   );
 
-  if (updated.quantity <= updated.reorderLevel) {
-    await emitLowStockAlert(updated).catch(() => {});
+  // Feature 2: Threshold-crossing low-stock alert with duplicate prevention
+  const crossedBelow =
+    previousQuantity > updated.reorderLevel && newQuantity <= updated.reorderLevel;
+  const replenishedAbove = newQuantity > updated.reorderLevel;
+
+  if (replenishedAbove && updated.lowStockAlertSent) {
+    await Material.updateOne(
+      { _id: updated._id },
+      { $set: { lowStockAlertSent: false } },
+      sessionOpt
+    );
+    updated.lowStockAlertSent = false;
+  } else if (crossedBelow) {
+    const claimed = await Material.findOneAndUpdate(
+      { _id: updated._id, lowStockAlertSent: false },
+      { $set: { lowStockAlertSent: true, lastLowStockAlertAt: new Date() } },
+      { new: true, ...sessionOpt }
+    );
+    if (claimed) {
+      // Fire-and-forget: n8n failure must never undo a successful inventory update
+      emitLowStockAlert({
+        material: claimed,
+        previousQuantity,
+        currentQuantity: newQuantity,
+      }).catch(() => {});
+    }
   }
 
   return { material: updated, transaction };
